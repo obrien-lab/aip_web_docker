@@ -24,6 +24,13 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 
+# Behind nginx: trust its X-Forwarded-Proto so Django knows the original request
+# was HTTPS (required for the CSRF Origin check on login/form POSTs, Django >= 4.0).
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Optional extra trusted origins, e.g. CSRF_TRUSTED_ORIGINS=https://example.org,https://www.example.org
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+
 
 # Application definition
 
