@@ -1,7 +1,7 @@
-FROM python:3.7-slim
+FROM python:3.12-slim
 RUN apt-get update && apt-get -y upgrade && \
 	apt-get install -y build-essential wget \
-		libncurses5-dev zlib1g-dev libbz2-dev liblzma-dev libcurl3-dev && \
+		libncurses5-dev zlib1g-dev libbz2-dev liblzma-dev libcurl4-openssl-dev && \
 	apt-get clean && apt-get purge && \
 	rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
