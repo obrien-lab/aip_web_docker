@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% comment %}Render all allauth pages inside the site layout (as allauth < 0.58 did).{% endcomment %}
+{% block css %}{% block extra_head %}{% endblock extra_head %}{% endblock css %}
+{% block javascript %}{% block extra_body %}{% endblock extra_body %}{% endblock javascript %}
