@@ -23,6 +23,8 @@ class Job(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     email = models.EmailField()
     create_date = models.DateTimeField(auto_now_add=True)
+    # Set when a worker claims the job; used to spot RUNNING jobs whose worker died.
+    start_date = models.DateTimeField(null=True, blank=True)
     finish_date = models.DateTimeField(null=True)
     # Assigned before the task is queued; also the job's public id in report URLs.
     task_id = models.CharField(max_length=256, null=True, blank=True, unique=True)

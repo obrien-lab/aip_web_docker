@@ -116,9 +116,22 @@ def submit_job(request, form, task, report_url_name):
         job.user = request.user
     job.save()
 
-    domain = Site.objects.get_current().domain
-    transaction.on_commit(lambda: task.apply_async(args=[job.id, domain], task_id=job.task_id))
+    # Scheme from the request (honours X-Forwarded-Proto), host from the Sites framework.
+    site_url = f"{request.scheme}://{Site.objects.get_current().domain}"
+    transaction.on_commit(lambda: enqueue_job(job, task, site_url))
     return redirect(report_url_name, task_id=job.task_id)
+
+
+def enqueue_job(job, task, site_url):
+    """Queue the job's task. If the broker is unreachable, fail the job visibly instead of leaving it PENDING."""
+    try:
+        task.apply_async(args=[job.id, site_url], task_id=job.task_id)
+    except Exception:
+        logger.exception("Could not queue job %s", job.id)
+        Job.objects.filter(id=job.id, status=Job.Status.PENDING).update(
+            status=Job.Status.ERROR, finish_date=timezone.now(),
+            error_message="The job could not be queued because the job service is unavailable. Please try again later.",
+        )
 
 
 class SubmitJobView(View):

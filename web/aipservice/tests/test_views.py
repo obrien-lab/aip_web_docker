@@ -188,7 +188,22 @@ class SubmitOffsetJobTests(MediaRootTestCase):
         self.assertEqual(job.status, "PENDING")
         self.assertRedirects(response, reverse("offset_report", args=[job.task_id]), fetch_redirect_response=False)
         # The task id is chosen up front, so the job row is complete before any worker sees it.
-        apply_async.assert_called_once_with(args=[job.id, "example.com"], task_id=job.task_id)
+        apply_async.assert_called_once_with(args=[job.id, "http://example.com"], task_id=job.task_id)
+
+    def test_https_request_gives_an_https_site_url(self, apply_async):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("submit_offset"), self.form_data(), HTTP_X_FORWARDED_PROTO="https")
+        job = AsiteOffsetsJob.objects.get()
+        apply_async.assert_called_once_with(args=[job.id, "https://example.com"], task_id=job.task_id)
+
+    def test_broker_outage_fails_the_job_instead_of_leaving_it_pending(self, apply_async):
+        apply_async.side_effect = ConnectionError("redis is down")
+        with self.assertLogs("aipservice.views", "ERROR"), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("submit_offset"), self.form_data())
+        job = AsiteOffsetsJob.objects.get()
+        self.assertRedirects(response, reverse("offset_report", args=[job.task_id]), fetch_redirect_response=False)
+        self.assertEqual(job.status, "ERROR")
+        self.assertIn("could not be queued", job.error_message)
 
     def test_paths_outside_the_input_folders_are_rejected(self, apply_async):
         response = self.client.post(reverse("submit_offset"), self.form_data(bam_file="/etc/passwd"))

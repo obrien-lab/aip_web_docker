@@ -20,6 +20,11 @@ import numpy as np
 import scipy.stats as stat
 
 logger = logging.getLogger(__name__)
+
+
+class PipelineError(Exception):
+    """A failure whose message is written for the user (e.g. a bad input file) and is shown on the report page."""
+
  
 CODON_TYPES = ['UUU', 'UUC', 'UUA', 'UUG', 'CUU', 'CUC', 'CUA', 'CUG', 'AUU', 'AUC', 'AUA', 'AUG', 'GUU', 'GUC', 'GUA',
                'GUG', 'UCU', 'UCC', 'UCA', 'UCG', 'CCU', 'CCC', 'CCA', 'CCG', 'ACU', 'ACC', 'ACA', 'ACG', 'GCU', 'GCC',
@@ -51,11 +56,12 @@ def processBamFile(folder,
     try:
         sam_file = os.path.join(folder, 'samfile.sam')
         with open(sam_file, "w") as file:
-            subprocess.run(["samtools", "view", bam_file], stdout=file, shell=False)        
-    except Exception:
+            subprocess.run(["samtools", "view", bam_file], stdout=file, shell=False, check=True)
+    except (OSError, subprocess.SubprocessError):
+        # Only samtools/file errors; a time limit (SoftTimeLimitExceeded) must pass through unchanged.
         message = 'Samtools failed. Check the input bam file.'
         logger.error(message)
-        raise Exception(message)
+        raise PipelineError(message)
 
     return sam_file
 
@@ -72,7 +78,7 @@ def processAnnotationFile(folder, species,
         else:
             message = 'GFF file is only accepted for sacCer3 and E.coli.'
             logger.error(message)
-            raise Exception(message)
+            raise PipelineError(message)
     else:
         outfile = annotation_file
         
@@ -1766,8 +1772,8 @@ def run_offset(folder,
         shutil.rmtree(scratch)
     except Exception as e:
         logger.error("Error getting A-site offsets: %s", str(e))
-        # remove the scratch folder
-        shutil.rmtree(scratch)
+        # The scratch folder is removed by the caller after the failure is recorded: deleting a
+        # large folder here could outlast the grace period after a time limit.
         raise e
 
 def get_offset_dict_from_file(offset_file): 
@@ -1855,6 +1861,6 @@ def run_profile(folder,
         shutil.rmtree(scratch)
     except Exception as e:
         logger.error("Error getting A-site profiles: %s", str(e))
-        # remove the scratch folder
-        shutil.rmtree(scratch)
+        # The scratch folder is removed by the caller after the failure is recorded: deleting a
+        # large folder here could outlast the grace period after a time limit.
         raise e

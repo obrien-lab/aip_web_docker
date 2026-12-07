@@ -57,7 +57,8 @@ stateDiagram-v2
     [*] --> PENDING: submit
     PENDING --> RUNNING: worker claims
     RUNNING --> SUCCESS
-    RUNNING --> ERROR: exception / time limit
+    RUNNING --> ERROR: exception / time limit / worker died
+    PENDING --> ERROR: broker unavailable
     PENDING --> CANCELED: user cancels
     RUNNING --> CANCELED: user cancels
 ```
@@ -67,13 +68,21 @@ stateDiagram-v2
 2. **Enqueue after commit, with a known id.** The view picks the Celery task id, stores it on the job, and calls
    `apply_async` from `transaction.on_commit`. A worker can never start on a job that is not committed yet,
    and the web app never writes to the row after queueing, so it cannot overwrite the worker's `RUNNING`.
+   If the broker cannot be reached, the job is marked `ERROR` instead of staying `PENDING`.
 3. **Every status change is a compare-and-set.** Each change is a conditional `UPDATE … WHERE status = …`:
    `PENDING → RUNNING`, then `RUNNING → SUCCESS/ERROR`, and `PENDING/RUNNING → CANCELED`.
    So a canceled job is never marked finished afterwards, a finished job cannot be canceled,
    and a redelivered message cannot run a job twice.
 
-When a job fails, the user sees the reason on the report page (`Job.error_message`), and the full traceback
-goes to the worker log. A failed notification email is logged and does not fail the job.
+When a job fails, the report page shows a reason (`Job.error_message`) and the full traceback goes to the worker
+log. The report page is open to anyone with its link, so it shows the text of a `PipelineError` (raised for problems
+the user can fix, such as a bad input file) but only the type of any other exception, never its details. A failed notification email is logged and does not fail the job.
+
+A worker records the outcome before deleting the job's scratch folder, so a job that hits the soft time limit
+is marked `ERROR` within the one-minute grace period. A job whose worker died anyway (hard time limit, crash,
+restart) cannot record anything itself: when a worker starts, and before each job runs, `RUNNING` jobs that
+started longer ago than the hard time limit are marked `ERROR`. No live task can run that long, so this is safe
+with several workers.
 
 ## Quick start (local development)
 
