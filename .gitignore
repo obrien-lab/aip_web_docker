@@ -135,3 +135,7 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# collected by "manage.py collectstatic" at container start
+web/static/
+.env

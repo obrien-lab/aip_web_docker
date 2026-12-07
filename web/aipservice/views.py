@@ -1,44 +1,45 @@
-import os
 import json
+import logging
+import os
 import shutil
 from datetime import datetime
-from celery import uuid
+
 from celery import current_app
 from django.conf import settings
-from django.http import JsonResponse
-from django.shortcuts import render, redirect, get_object_or_404
-from django.views import View
-from django.http import JsonResponse, HttpResponse, Http404
-from django.db.models import Count
+from django.contrib.auth.decorators import login_required
 from django.contrib.sites.models import Site
 from django.core.exceptions import PermissionDenied
-from .tasks import *
-from .forms import *
-    
+from django.http import FileResponse, Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views import View
+from django.views.decorators.http import require_POST
+
+from .forms import AsiteOffsetsJobForm, AsiteProfilesJobForm, UploadFileForm, get_max_upload_size
+from .models import AsiteOffsetsJob, AsiteProfilesJob, Job
+from .paths import FILE_TYPES, get_filetype, input_dir, is_readable_input, is_within, output_dir, user_input_dir
+from .tasks import offset_task, profile_task
+
+logger = logging.getLogger(__name__)
+
 FRAMES = 3
+
 
 def list_files_in_input_folder(subfolder):
     files = {}
-    join = os.path.join
-    exists = os.path.exists
-    dest = join(settings.MEDIA_ROOT, 'input', subfolder)
-    for filetype in ["BAM", "FASTA", "Other"]:
-        dest_sub = join(dest, filetype)
-        if exists(dest_sub):
-            filenames = os.listdir(dest_sub)
-            filenames.sort()
-            files[filetype] = [{'filename': f, 'filepath': os.path.join(dest_sub, f) } for f in filenames]
+    dest = input_dir(subfolder)
+    for filetype in FILE_TYPES:
+        dest_sub = os.path.join(dest, filetype)
+        if os.path.exists(dest_sub):
+            files[filetype] = [{"filename": f, "filepath": os.path.join(dest_sub, f)} for f in sorted(os.listdir(dest_sub))]
     return files
 
 
-def list_files_in_output_folder(subfolder):
-    dest = os.path.join(settings.MEDIA_ROOT, 'output', subfolder)
-    files = []        
+def list_files_in_output_folder(job_id):
+    dest = output_dir(job_id)
+    files = []
     if os.path.exists(dest):
-        filenames = os.listdir(dest)
-        filenames.sort()
-        files = [{'filename': f, 'filepath': os.path.join(dest, f) } for f in filenames]
-        files = [f for f in files if not os.path.isdir(f['filepath'])]
+        files = [{"filename": f, "filepath": os.path.join(dest, f)} for f in sorted(os.listdir(dest))]
+        files = [f for f in files if not os.path.isdir(f["filepath"])]
     return files
 
 
@@ -51,17 +52,6 @@ class UserProfileView(View):
     def get(self, request):
         return render(request, 'aipservice/user_profile.html')    
     
-def get_filetype(filename):
-    ame, ext = os.path.splitext(filename)
-    ext = ext.lower()
-    if ext == ".bam" or ext == ".sam":
-        filetype = "BAM"
-    elif ext == ".fa":
-        filetype = "FASTA"
-    else:
-        filetype = "Other"
-    return filetype
-
 class UploadDataView(View):
     def get_context(self, user_id, form):
         context = {'form': form, 
@@ -72,13 +62,13 @@ class UploadDataView(View):
         
         if user_id:
             my_files = {}
-            listfiles = list_files_in_input_folder(os.path.join('users', user_id))
+            listfiles = list_files_in_input_folder(os.path.join("users", user_id))
             for filetype, files in listfiles.items():
                 my_files[filetype] = []
                 for file in files:
                     my_files[filetype].append({"name": file["filename"], 
                      "path": file["filepath"],
-                     "datetime": datetime.datetime.fromtimestamp(os.stat(file["filepath"]).st_mtime),
+                     "datetime": datetime.fromtimestamp(os.stat(file["filepath"]).st_mtime),
                      'size': os.path.getsize(file["filepath"])
                     })
             context["my_files"] = my_files
@@ -98,13 +88,11 @@ class UploadDataView(View):
         form = UploadFileForm(request.POST, request.FILES)
         if form.is_valid():
             file = request.FILES['file']
-            filetype = get_filetype(file.name)
-                
-            dest = os.path.join(settings.MEDIA_ROOT, 'input', 'users', str(request.user.id), filetype)
-            if not os.path.exists(dest):
-                os.makedirs(dest, exist_ok=True)            
-            
-            with open(os.path.join(dest, file.name), 'wb+') as destination:
+            filename = os.path.basename(file.name)
+            dest = os.path.join(user_input_dir(request.user), get_filetype(filename))
+            os.makedirs(dest, exist_ok=True)
+
+            with open(os.path.join(dest, filename), 'wb+') as destination:
                 for chunk in file.chunks():
                     destination.write(chunk)
             return redirect('datasets')
@@ -114,11 +102,11 @@ class UploadDataView(View):
     
 class SubmitOffsetView(View):
     def get(self, request):        
-        form = AsiteOffsetsJobForm()
+        form = AsiteOffsetsJobForm(user=request.user)
         return render(request, 'aipservice/submit_offset.html', { 'form': form })
     
     def post(self, request):
-        form = AsiteOffsetsJobForm(request.POST, request.FILES)
+        form = AsiteOffsetsJobForm(request.POST, request.FILES, user=request.user)
         context = {}        
 
         if form.is_valid():
@@ -155,11 +143,11 @@ class SubmitOffsetView(View):
         
 class SubmitProfileView(View):
     def get(self, request):        
-        form = AsiteProfilesJobForm()
+        form = AsiteProfilesJobForm(user=request.user)
         return render(request, 'aipservice/submit_profile.html', { 'form': form })
     
     def post(self, request):
-        form = AsiteProfilesJobForm(request.POST, request.FILES)
+        form = AsiteProfilesJobForm(request.POST, request.FILES, user=request.user)
         context = {}        
 
         if form.is_valid():
@@ -236,8 +224,11 @@ def get_job_statistics(request):
                          'github_stats': github_stats
                         })
 
-def get_offset_results(request, job_id):
-    folder = os.path.join(settings.MEDIA_ROOT, "output", job_id)
+def get_offset_results(request, task_id):
+    job = get_object_or_404(AsiteOffsetsJob, task_id=task_id)
+    folder = output_dir(job.id)
+    if not os.path.exists(os.path.join(folder, "A-site_offsets.tab")):
+        raise Http404
     filepath = os.path.join(folder, "A-site_offsets.tab")
     block = ""
     
@@ -334,40 +325,59 @@ def get_offset_results(request, job_id):
                         'genes': genes
                         })
 
+def _file_response(path):
+    if not os.path.isfile(path):
+        raise Http404
+    return FileResponse(open(path, "rb"), as_attachment=True, filename=os.path.basename(path))
+
+
 def download(request, path):
-    if os.path.exists(path):
-        with open(path, 'rb') as fh:
-            response = HttpResponse(fh.read(), content_type="application/vnd.ms-excel")
-            response['Content-Disposition'] = 'inline; filename=' + os.path.basename(path)
-            return response
-    raise Http404
-    
+    """Download an input file: a sample dataset, or one of the requesting user's uploads."""
+    path = os.path.join("/", path)
+    if not is_readable_input(path, request.user):
+        raise Http404
+    return _file_response(path)
+
+
+def download_output(request, task_id, filename):
+    """Download a job result. Access is by task id, the same as the report page."""
+    job = get_object_or_404(Job, task_id=task_id)
+    folder = output_dir(job.id)
+    path = os.path.join(folder, os.path.basename(filename))
+    if not is_within(path, folder):
+        raise Http404
+    return _file_response(path)
+
+
+@login_required
+@require_POST
 def delete_file(request, file):
-    filetype = get_filetype(file)
-    path = os.path.join(settings.MEDIA_ROOT, 'input', 'users', str(request.user.id), filetype, file)
-    if os.path.exists(path):
+    filename = os.path.basename(file)
+    if filename != file:
+        raise Http404
+    path = os.path.join(user_input_dir(request.user), get_filetype(filename), filename)
+    if os.path.isfile(path):
         os.remove(path)
-        return redirect('datasets')
-    
+    return redirect("datasets")
+
+
+@login_required
+@require_POST
 def cancel_job(request, job_id):
     job = get_object_or_404(Job, id=job_id)
-
-    if not request.user.is_authenticated:
-        return redirect('account_login')
-    elif not (request.user.is_superuser or job.user == request.user):
+    if not (request.user.is_superuser or job.user == request.user):
         raise PermissionDenied
-        
+
     try:
         current_app.control.revoke(job.task_id, terminate=True)
-    except:
-        pass
+    except Exception:
+        logger.exception("Could not revoke task %s for job %s", job.task_id, job.id)
 
     # clean up the space
-    scratch = os.path.join(settings.MEDIA_ROOT, "output", str(job_id), "scratch")
+    scratch = os.path.join(output_dir(job.id), "scratch")
     if os.path.exists(scratch):
-         shutil.rmtree(scratch)
+        shutil.rmtree(scratch)
 
     job.status = "CANCELED"
     job.save()
-    return redirect('job_list')
-    
+    return redirect("job_list")

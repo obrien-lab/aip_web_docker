@@ -19,7 +19,7 @@ from collections import OrderedDict
 import numpy as np
 import scipy.stats as stat
 
-logger = None
+logger = logging.getLogger(__name__)
  
 CODON_TYPES = ['UUU', 'UUC', 'UUA', 'UUG', 'CUU', 'CUC', 'CUA', 'CUG', 'AUU', 'AUC', 'AUA', 'AUG', 'GUU', 'GUC', 'GUA',
                'GUG', 'UCU', 'UCC', 'UCA', 'UCG', 'CCU', 'CCC', 'CCA', 'CCG', 'ACU', 'ACC', 'ACA', 'ACG', 'GCU', 'GCC',
@@ -301,12 +301,12 @@ def create_cds_counts_transcriptome(idx_file, seq_file, folder, sam_count_dict, 
         try:
             start_pos, cds_len = idx_dict[gene]
         except KeyError:
-            logger.warn('No index available for gene %s. Skip.' % gene)
+            logger.warning('No index available for gene %s. Skip.' % gene)
             continue
         # gene_count_file.write(gene + '\t' + str(total_count[gene]) + '\t' + str(cds_len) + '\n')
 
         if start_pos in [0, -1]:
-            logger.warn('No UTR region for gene %s. Skip.' % gene)
+            logger.warning('No UTR region for gene %s. Skip.' % gene)
             continue
         # If a gene has very sparse reads, it is better to leave it out as it will not meet the filtering criteria.
         # below criteria states that avg is less than 1. This is done for faster processing.
@@ -415,7 +415,7 @@ def create_cds_counts_genome(annotation_file, genome, folder, sam_parsed_count_d
         try:
             gene_length = dict_len[gene_name]
         except KeyError:
-            logger.warn('KeyError in length calculation on gene %s. Skip.' % str(gene_name))
+            logger.warning('KeyError in length calculation on gene %s. Skip.' % str(gene_name))
             continue
 
         # dict_cds_info contains lists of CDS start and end positions as a list. For example if there are two exons for a gene X
@@ -655,7 +655,7 @@ def process_gff_ecoli(gff, outfile):
                             logger.info('Gene %s only has CDS annotation.' % gene_alias)
                        
                 except IndexError:
-                    logger.warn('Something might be wrong in the GFF file. Line: %s.' % line)
+                    logger.warning('Something might be wrong in the GFF file. Line: %s.' % line)
     with open(outfile, 'w') as cds_file:
         for gene in dictcdsinfo:
             left_pos, right_pos, strand = dictcdsinfo[gene]
@@ -729,11 +729,11 @@ def parse_offset_values(offset_dict, frag_min, frag_max):
             try:
                 offsets[fsize][frame] = int(offset_dict[fsize][frame])
             except ValueError:
-                logger.warn = 'Ambigious offset provided for generating A-site profiles. Fragment size: %d, frame: %d, offset: %s. Skip.' % (fsize, frame, offset_dict[fsize][frame])
+                logger.warning('Ambigious offset provided for generating A-site profiles. Fragment size: %d, frame: %d, offset: %s. Skip.' % (fsize, frame, offset_dict[fsize][frame]))
             except IndexError:
-                logger.warn = 'IndexError when getting offsets in generating A-site profiles. Fragment size: %d, frame: %d. Skip.' % (fsize, frame)
+                logger.warning('IndexError when getting offsets in generating A-site profiles. Fragment size: %d, frame: %d. Skip.' % (fsize, frame))
             except:
-                logger.warn = 'Error when getting offsets in generating A-site profiles. Fragment size: %d, frame: %d. Skip.' % (fsize, frame)
+                logger.warning('Error when getting offsets in generating A-site profiles. Fragment size: %d, frame: %d. Skip.' % (fsize, frame))
 
     return offsets
 
@@ -955,10 +955,10 @@ def select_high_cov_genes(folder, frag_min, frag_max, threshold, three_prime, fi
                     try:
                         reads.append(dict_reads[int(k)])
                     except KeyError:
-                        logger.warn("KeyError appending the number of reads for gene %s position %d length %d when selecting genes for fragment size %d." % (gene_name, k, dict_length[gene_name], fsize))
+                        logger.warning("KeyError appending the number of reads for gene %s position %d length %d when selecting genes for fragment size %d." % (gene_name, k, dict_length[gene_name], fsize))
                         short_utr = True
             except KeyError:
-                logger.warn('Length not available for gene %s when selecting genes for fragment size %d.' % (gene_name, fsize))
+                logger.warning('Length not available for gene %s when selecting genes for fragment size %d.' % (gene_name, fsize))
                 short_utr = False
             for frame in range(3):
                 if three_prime:
@@ -1082,17 +1082,17 @@ def asite_algorithm_improved_second_offset_correction(reads_dict,
                         try:
                             reads.append(dict_reads[k])
                         except KeyError:
-                            logger.warn('KeyError in reads dictionary for %s at position %d with gene length %d in main analysis.' % (gene, k, dict_len[gene]))
+                            logger.warning('KeyError in reads dictionary for %s at position %d with gene length %d in main analysis.' % (gene, k, dict_len[gene]))
                             short_utr = True
                             if k > 0:
                                 skip_gene = True
-                                logger.warn('Skip gene %s.' % gene)
+                                logger.warning('Skip gene %s.' % gene)
                                 # Using break instead of continue as this will break the inner for loop and continue the outer for loop
                                 break
                 except KeyError:
                     # Length not available for this gene
                     skip_gene = True
-                    logger.warn('KeyError in length dictionary for gene %s in main analysis.' % gene)
+                    logger.warning('KeyError in length dictionary for gene %s in main analysis.' % gene)
 
                 if skip_gene:
                     # If gene does not have proper read values, we will not consider it for analysis and hence we remove it and move to next gene in the for loop
@@ -1148,7 +1148,7 @@ def asite_algorithm_improved_second_offset_correction(reads_dict,
                     sorted_scores = sorted(sorted(score_per_offset), key=score_per_offset.get, reverse=True)
                     # Quality check to make sure the highest offset is the same as the best offset we get from our function
                     if sorted_scores[0] != offset:
-                        logger.warn('Sorted offsets do not match the offset we get from put_reads_in_orf function for gene %s in fragment size %d and frame %d.' % (gene, fsize, frame))
+                        logger.warning('Sorted offsets do not match the offset we get from put_reads_in_orf function for gene %s in fragment size %d and frame %d.' % (gene, fsize, frame))
 
                     # Difference of top two offsets
                     diff = score_per_offset[offset] - score_per_offset[sorted_scores[1]]
@@ -1174,18 +1174,18 @@ def asite_algorithm_improved_second_offset_correction(reads_dict,
                         for off in list_offsets_to_compare:
                             # quality check.
                             if off > fsize:
-                                logger.warn('Unusual offset %d being considered for fsize %d frame %d in gene %s. Skip.' % (off, fsize, frame, gene))
+                                logger.warning('Unusual offset %d being considered for fsize %d frame %d in gene %s. Skip.' % (off, fsize, frame, gene))
                                 continue
                             # quality check
                             if off % 3 != 0:
-                                logger.warn('Unusual offset %d being considered for fsize %d frame %d in gene %s.' % (off, fsize, frame, gene))
+                                logger.warning('Unusual offset %d being considered for fsize %d frame %d in gene %s.' % (off, fsize, frame, gene))
                             # Getting the first 4 codon values in the particular offset
                             if three_prime:
                                 reads_offset = reads[off:off + 12]
                             else:
                                 reads_offset = reads[extra_s - off:extra_s - off + 12]
                             if not reads_offset:
-                                logger.warn('Reads offset list is empty.')
+                                logger.warning('Reads offset list is empty.')
                             # Checking the condition whether the R1 is less than one-fifth of the average of R2, R3 and R4
                             bool_off, diff_avg = secondary_selection_conditions(reads_offset, frame, threshold=off_correction_threshold)
                             # Adding this offset to the list if the condition is met
@@ -1268,7 +1268,7 @@ def asite_algorithm_improved_second_offset_correction(reads_dict,
                         # Get the meta data of each gene from the dict_cov_info dictionary
                         read_avg = dict_cov_info[fsize][frame][gene]
                     except KeyError:
-                        logger.warn('KeyError for dict_cov_info in fragment size %d and frame %d. Skip.' % (fsize, frame))
+                        logger.warning('KeyError for dict_cov_info in fragment size %d and frame %d. Skip.' % (fsize, frame))
                         continue
                     read_avg_dict[offset].append(read_avg)
                     gene_count += 1
@@ -1505,7 +1505,7 @@ def secondary_selection_conditions(reads, frame, threshold=5):
     try:
         avg_three_codons = float(reads[3 + frame] + reads[6 + frame] + reads[9 + frame]) / 3
     except IndexError:
-        logger.warn('IndexError in calculating the average of three codens. Set it to 0.')
+        logger.warning('IndexError in calculating the average of three codens. Set it to 0.')
         avg_three_codons = 0
     bool_first = False
 
@@ -1666,8 +1666,10 @@ def bootstrap_gene_count(cutoff, list_genes):
     return mega_sum_dict, mega_perc_dict
 
 def set_logger(folder):
-    global logger
-    logger = logging.getLogger(__name__)
+    """Send this module's log to <folder>/aip.log, detaching the previous job's log file."""
+    for old_handler in list(logger.handlers):
+        logger.removeHandler(old_handler)
+        old_handler.close()
     handler = logging.FileHandler(os.path.join(folder, "aip.log"))
     formatter = logging.Formatter('%(asctime)s %(levelname)-8s %(message)s')
     handler.setFormatter(formatter)

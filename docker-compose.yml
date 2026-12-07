@@ -1,4 +1,5 @@
-version: '3'
+# Local development: code is mounted into the containers, DEBUG is on.
+# Usage: cp .env.example .env && docker compose up --build   ->  http://localhost
 
 services:
   web:
@@ -6,18 +7,24 @@ services:
     build: ./web
     expose:
       - "8000"
-    links:
-      - postgres:postgres
-      - redis:redis
     volumes:
       - ../aip-files:/files
       - ./web:/opt/app/aip
     env_file: .env
-    command: 
-      - /opt/app/aip/start-server.sh
     environment:
       DEBUG: 'true'
-  
+      # Any host name, so the dev stack also works via a LAN IP or hostname.
+      ALLOWED_HOSTS: '*'
+      # Local-only convenience login (admin / admin). Never set these in production.
+      DJANGO_SUPERUSER_USERNAME: admin
+      DJANGO_SUPERUSER_EMAIL: admin@example.com
+      DJANGO_SUPERUSER_PASSWORD: admin
+    command:
+      - /opt/app/aip/start-server.sh
+    depends_on:
+      - postgres
+      - redis
+
   celery:
     restart: always
     build: ./web
@@ -29,16 +36,16 @@ services:
     depends_on:
       - postgres
       - redis
-  
+
   nginx:
     restart: always
     build: ./nginx/
     ports:
       - "80:80"
-    links:
-      - web:web
     volumes:
       - ./web/static:/var/www/static
+    depends_on:
+      - web
 
   postgres:
     restart: always
@@ -50,9 +57,6 @@ services:
   redis:
     restart: always
     image: redis:7.4
-    ports:
-      - "6379:6379"
-    
+
 volumes:
-  pgdata:
   pgdata17:

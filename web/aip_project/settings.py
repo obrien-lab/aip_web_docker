@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/3.0/ref/settings/
 
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -19,17 +21,30 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # See https://docs.djangoproject.com/en/3.0/howto/deployment/checklist/
 SECRET_KEY=os.environ['SECRET_KEY']
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+def env_list(name, default=''):
+    return [item.strip() for item in os.environ.get(name, default).split(',') if item.strip()]
 
-ALLOWED_HOSTS = ['*']
+# SECURITY WARNING: don't run with debug turned on in production!
+# Off unless DEBUG=true is set (docker-compose.yml sets it for local development).
+DEBUG = os.environ.get('DEBUG', '').lower() in ('1', 'true', 'yes')
+
+# Comma-separated host names, e.g. ALLOWED_HOSTS=example.org,www.example.org
+# Required when DEBUG is off: failing at start-up beats answering every request with 400.
+ALLOWED_HOSTS = env_list('ALLOWED_HOSTS')
+if not ALLOWED_HOSTS:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'ALLOWED_HOSTS is not set. Add the site\'s host name(s) to .env, '
+            'e.g. ALLOWED_HOSTS=example.org,www.example.org'
+        )
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0']
 
 # Behind nginx: trust its X-Forwarded-Proto so Django knows the original request
 # was HTTPS (required for the CSRF Origin check on login/form POSTs, Django >= 4.0).
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Optional extra trusted origins, e.g. CSRF_TRUSTED_ORIGINS=https://example.org,https://www.example.org
-CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
 
 
 # Application definition
@@ -89,8 +104,8 @@ DATABASES = {
         'NAME': os.environ.get('POSTGRES_DB', 'default'),
         'USER': os.environ['POSTGRES_USER'],
         'PASSWORD': os.environ['POSTGRES_PASSWORD'],
-        'HOST': 'postgres',
-        'PORT': os.environ['POSTGRES_PORT']
+        'HOST': os.environ.get('POSTGRES_HOST', 'postgres'),
+        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
 }
 
@@ -137,7 +152,7 @@ if not os.path.exists(STATIC_ROOT):
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
-MEDIA_ROOT = '/files/'
+MEDIA_ROOT = os.environ.get('MEDIA_ROOT', '/files/')
 if not os.path.exists(MEDIA_ROOT):
     os.makedirs(MEDIA_ROOT)
     

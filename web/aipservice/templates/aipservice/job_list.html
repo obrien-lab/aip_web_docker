@@ -14,7 +14,12 @@
         <tr>
           <td><a href="{% url dict.link job.task_id %}">{{job.name}}</a> </td>
           <td class="datetime">{{job.create_date|date:'Y-m-d H:i T'}}</td>
-          <td>{{job.status}} {% if job.status == "PENDING" or job.status == "RUNNING" %}<a href="{% url 'cancel_job' job.id %}" onclick="return confirm('Are you sure you want to cancel the job?')" class="btn btn-default">Cancel</a>{% endif %}</td>
+          <td>{{job.status}} {% if job.status == "PENDING" or job.status == "RUNNING" %}
+            <form method="post" action="{% url 'cancel_job' job.id %}" onsubmit="return confirm('Are you sure you want to cancel the job?')" style="display:inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-default">Cancel</button>
+            </form>
+          {% endif %}</td>
         </tr>
       {% endfor %}
     </tbody>

@@ -190,16 +190,19 @@
 <script>
   $("#nav-offset").addClass("active");
 
+  {% default_input_dir as default_input %}
+  var DEFAULT_INPUT = "{{ default_input|escapejs }}";
+
   $('select[name=species]').change(function(){
     if (this.value == "yeast") {
-      $('select[name=annotation_file]').val('/files/input/default/Other/sacCer3_CDS.tab');
-      $('select[name=fasta_file]').val('/files/input/default/FASTA/sacCer3_R64-2-1_genome.fa');
+      $('select[name=annotation_file]').val(DEFAULT_INPUT + '/Other/sacCer3_CDS.tab');
+      $('select[name=fasta_file]').val(DEFAULT_INPUT + '/FASTA/sacCer3_R64-2-1_genome.fa');
     } else if (this.value == "ecoli") {
-      $('select[name=annotation_file]').val('/files/input/default/Other/ecoli_CDS.tab');
-      $('select[name=fasta_file]').val('/files/input/default/FASTA/ecoli_nc_000913.3.fa');
+      $('select[name=annotation_file]').val(DEFAULT_INPUT + '/Other/ecoli_CDS.tab');
+      $('select[name=fasta_file]').val(DEFAULT_INPUT + '/FASTA/ecoli_nc_000913.3.fa');
     } else if (this.value == "mouse") {
-      $('select[name=annotation_file]').val('/files/input/default/Other/mm10_start_index.tab');
-      $('select[name=fasta_file]').val('/files/input/default/FASTA/mm10_transcript.fa');    
+      $('select[name=annotation_file]').val(DEFAULT_INPUT + '/Other/mm10_start_index.tab');
+      $('select[name=fasta_file]').val(DEFAULT_INPUT + '/FASTA/mm10_transcript.fa');
     }
   });
     
