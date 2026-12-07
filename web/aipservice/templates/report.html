@@ -13,6 +13,9 @@
 <h4>Status: <span class="label label-info">{{job.status}}</span></h4>
 {% else %}
 <h4>Status: <span class="label label-danger">{{job.status}}</span></h4>
+{% if job.error_message %}
+<div class="alert alert-danger" role="alert">{{ job.error_message }}</div>
+{% endif %}
 {% endif %}
 {% block report %}
 {% endblock %}

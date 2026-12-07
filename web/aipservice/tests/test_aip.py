@@ -2,8 +2,11 @@
 import io
 import logging
 import os
+import subprocess
 import tempfile
+from unittest import mock
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.test import SimpleTestCase
 
 from aipservice import aip
@@ -99,3 +102,17 @@ class SetLoggerTests(SimpleTestCase):
                 handler.close()
             with open(os.path.join(first, "aip.log")) as f:
                 self.assertNotIn("second job", f.read())
+
+
+class ProcessBamFileTests(SimpleTestCase):
+    def test_samtools_failure_gives_a_clear_message(self):
+        error = subprocess.CalledProcessError(1, ["samtools"])
+        with tempfile.TemporaryDirectory() as folder, mock.patch("aipservice.aip.subprocess.run", side_effect=error):
+            with self.assertLogs("aipservice.aip", "ERROR"), self.assertRaisesMessage(aip.PipelineError, "Samtools failed"):
+                aip.processBamFile(folder, "in.bam")
+
+    def test_time_limit_is_not_reported_as_a_bad_bam_file(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch("aipservice.aip.subprocess.run", side_effect=SoftTimeLimitExceeded()):
+            with self.assertRaises(SoftTimeLimitExceeded):
+                aip.processBamFile(folder, "in.bam")

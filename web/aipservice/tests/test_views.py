@@ -143,6 +143,14 @@ class CancelJobTests(MediaRootTestCase):
         self.assertEqual(job.status, "CANCELED")
         revoke.assert_called_once_with(job.task_id, terminate=True)
 
+    def test_finished_jobs_keep_their_outcome(self, revoke):
+        job = make_job(user=self.alice, status="SUCCESS")
+        self.client.force_login(self.alice)
+        self.assertRedirects(self.client.post(reverse("cancel_job", args=[job.id])), reverse("job_list"))
+        job.refresh_from_db()
+        self.assertEqual(job.status, "SUCCESS")
+        revoke.assert_not_called()
+
     def test_job_list_shows_cancel_as_a_post_form(self, revoke):
         job = make_job(user=self.alice)
         self.client.force_login(self.alice)
@@ -158,7 +166,7 @@ class CancelJobTests(MediaRootTestCase):
         revoke.assert_not_called()
 
 
-@mock.patch("aipservice.views.offset_task.delay")
+@mock.patch("aipservice.views.offset_task.apply_async")
 class SubmitOffsetJobTests(MediaRootTestCase):
     def form_data(self, **overrides):
         data = dict(
@@ -169,25 +177,46 @@ class SubmitOffsetJobTests(MediaRootTestCase):
         data.update(overrides)
         return data
 
-    def test_valid_submission_queues_a_task(self, delay):
-        delay.return_value = mock.Mock(id="task-123")
-        response = self.client.post(reverse("submit_offset"), self.form_data())
-        self.assertRedirects(response, reverse("offset_report", args=["task-123"]), fetch_redirect_response=False)
-        self.assertEqual(AsiteOffsetsJob.objects.get().status, "PENDING")
-        delay.assert_called_once()
+    def test_valid_submission_queues_a_task_after_commit(self, apply_async):
+        with self.captureOnCommitCallbacks() as callbacks:
+            response = self.client.post(reverse("submit_offset"), self.form_data())
+            apply_async.assert_not_called()  # nothing is queued before the job row is committed
 
-    def test_paths_outside_the_input_folders_are_rejected(self, delay):
+        self.assertEqual(len(callbacks), 1)
+        callbacks[0]()
+        job = AsiteOffsetsJob.objects.get()
+        self.assertEqual(job.status, "PENDING")
+        self.assertRedirects(response, reverse("offset_report", args=[job.task_id]), fetch_redirect_response=False)
+        # The task id is chosen up front, so the job row is complete before any worker sees it.
+        apply_async.assert_called_once_with(args=[job.id, "http://example.com"], task_id=job.task_id)
+
+    def test_https_request_gives_an_https_site_url(self, apply_async):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("submit_offset"), self.form_data(), HTTP_X_FORWARDED_PROTO="https")
+        job = AsiteOffsetsJob.objects.get()
+        apply_async.assert_called_once_with(args=[job.id, "https://example.com"], task_id=job.task_id)
+
+    def test_broker_outage_fails_the_job_instead_of_leaving_it_pending(self, apply_async):
+        apply_async.side_effect = ConnectionError("redis is down")
+        with self.assertLogs("aipservice.views", "ERROR"), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("submit_offset"), self.form_data())
+        job = AsiteOffsetsJob.objects.get()
+        self.assertRedirects(response, reverse("offset_report", args=[job.task_id]), fetch_redirect_response=False)
+        self.assertEqual(job.status, "ERROR")
+        self.assertIn("could not be queued", job.error_message)
+
+    def test_paths_outside_the_input_folders_are_rejected(self, apply_async):
         response = self.client.post(reverse("submit_offset"), self.form_data(bam_file="/etc/passwd"))
         self.assertEqual(response.status_code, 200)
         self.assertFormError(response.context["form"], "bam_file", "Please choose one of the listed files.")
         self.assertFalse(AsiteOffsetsJob.objects.exists())
-        delay.assert_not_called()
+        apply_async.assert_not_called()
 
-    def test_other_users_uploads_are_rejected(self, delay):
+    def test_other_users_uploads_are_rejected(self, apply_async):
         self.client.force_login(self.alice)
         response = self.client.post(reverse("submit_offset"), self.form_data(fasta_file=self.bob_file))
         self.assertFormError(response.context["form"], "fasta_file", "Please choose one of the listed files.")
-        delay.assert_not_called()
+        apply_async.assert_not_called()
 
 
 class PagesTests(MediaRootTestCase):
