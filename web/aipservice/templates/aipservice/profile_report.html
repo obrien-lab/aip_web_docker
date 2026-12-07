@@ -6,7 +6,7 @@
   <h4>Download</h4>
   <ul>
     {% for file in files %}
-      <li><a href="{% url 'download' file.filepath %}">{{file.filename}}</a></li>
+      <li><a href="{% url 'download_output' job.task_id file.filename %}">{{file.filename}}</a></li>
     {% empty %}
       (None)
     {% endfor %}

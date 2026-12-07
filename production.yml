@@ -1,4 +1,5 @@
-version: '3'
+# Production: docker compose -f production.yml up --build -d
+# Requires .env with DEBUG unset, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, REDIS_PASS (see .env.example).
 
 services:
   web:
@@ -6,15 +7,16 @@ services:
     build: ./web
     expose:
       - "8000"
-    links:
-      - postgres:postgres
-      - redis:redis
     volumes:
       - ../aip-files:/files
+      - static:/opt/app/aip/static
     env_file: .env
-    command: 
+    command:
       - /opt/app/aip/start-server-production.sh
-  
+    depends_on:
+      - postgres
+      - redis
+
   celery:
     restart: always
     build: ./web
@@ -25,18 +27,18 @@ services:
     depends_on:
       - postgres
       - redis
-  
+
   nginx:
     restart: always
     build: ./nginx/
     ports:
       - "80:80"
       - "443:443"
-    links:
-      - web:web
     volumes:
-      - ./web/static:/var/www/static
+      - static:/var/www/static
       - /root:/etc/nginx/certs
+    depends_on:
+      - web
 
   postgres:
     restart: always
@@ -49,9 +51,8 @@ services:
     restart: always
     image: redis:7.4
     command: redis-server --requirepass ${REDIS_PASS}
-    ports:
-      - "6379:6379"
 
 volumes:
-  pgdata:
+  static:
+  pgdata:     # PostgreSQL 12 data from before the upgrade; kept as a fallback, safe to remove later
   pgdata17:

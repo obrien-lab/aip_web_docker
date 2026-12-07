@@ -11,9 +11,10 @@ urlpatterns = [
   path('job_list', views.JobListView.as_view(), name='job_list'),
   path('offset_report/<str:task_id>/', views.OffsetReportView.as_view(), name='offset_report'),
   path('profile_report/<str:task_id>/', views.ProfileReportView.as_view(), name='profile_report'),
-  path('ajax/get_offset_results/<str:job_id>/', views.get_offset_results, name='get_offset_results'),
+  path('ajax/get_offset_results/<str:task_id>/', views.get_offset_results, name='get_offset_results'),
   path('ajax/get_job_statistics/', views.get_job_statistics, name='get_job_statistics'),
   path('download/<path:path>/', views.download, name='download'),
+  path('results/<str:task_id>/<str:filename>', views.download_output, name='download_output'),
   path('delete_file/<path:file>/', views.delete_file, name="delete_file"),
-  path('cancel_job/<str:job_id>/', views.cancel_job, name="cancel_job")
+  path('cancel_job/<int:job_id>/', views.cancel_job, name="cancel_job")
 ]

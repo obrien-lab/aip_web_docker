@@ -1,18 +1,18 @@
 import os
 import logging
-import datetime
 from django.conf import settings
+from django.utils import timezone
 from django.core.mail import send_mail
 from celery import shared_task
 from billiard.exceptions import Terminated
-from .models import *
-from .aip import *
+from .aip import run_offset, run_profile
+from .models import AsiteOffsetsJob, AsiteProfilesJob
 
 logger = logging.getLogger(__name__)
 
 def send_notification_mail(job, domain, job_type):
     # send notification email
-    if settings.EMAIL_HOST_USER:
+    if getattr(settings, 'EMAIL_HOST_USER', None):
         subject = 'Ribo-Seq A-site identifier job finished'
         message = 'Your Ribo-Seq A-site identifier job has finished. Please visit %s/%s_report/%s to view the results.' % (domain, job_type, job.task_id)
         email_from = '"A-site Identifier" <%s@gmail.com>' % settings.EMAIL_HOST_USER
@@ -77,7 +77,7 @@ def offset_task(domain,
     # update the job status
     job = AsiteOffsetsJob.objects.get(id = job_id)
     job.status = status
-    job.finish_date = datetime.datetime.now()
+    job.finish_date = timezone.now()
     job.save()
     send_notification_mail(job, domain, "offset")
 
@@ -129,6 +129,6 @@ def profile_task(domain,
     # update the job status
     job = AsiteProfilesJob.objects.get(id = job_id)
     job.status = status
-    job.finish_date = datetime.datetime.now()
+    job.finish_date = timezone.now()
     job.save()
     send_notification_mail(job, domain, "profile")
