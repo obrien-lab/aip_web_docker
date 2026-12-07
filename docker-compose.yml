@@ -13,6 +13,8 @@ services:
     env_file: .env
     environment:
       DEBUG: 'true'
+      # Any host name, so the dev stack also works via a LAN IP or hostname.
+      ALLOWED_HOSTS: '*'
       # Local-only convenience login (admin / admin). Never set these in production.
       DJANGO_SUPERUSER_USERNAME: admin
       DJANGO_SUPERUSER_EMAIL: admin@example.com
@@ -28,8 +30,6 @@ services:
     build: ./web
     command: bash -c "cd aip && celery -A aip_project worker -l info --statedb=/files/working.state"
     env_file: .env
-    environment:
-      DEBUG: 'true'
     volumes:
       - ../aip-files:/files
       - ./web:/opt/app/aip

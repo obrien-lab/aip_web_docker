@@ -213,3 +213,26 @@ class LoginWithoutGoogleTests(TestCase):
         response = self.client.get(reverse("account_login"))
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "Sign in with Google")
+
+
+class SubmitPageFileListTests(MediaRootTestCase):
+    def test_anonymous_users_see_only_sample_files(self):
+        from django.contrib.auth.models import AnonymousUser
+        from aipservice.templatetags.file_list import file_list
+
+        result = file_list(AnonymousUser(), "BAM")
+        self.assertEqual([f["filepath"] for f in result["default_files"]], [self.sample])
+        self.assertNotIn("my_files", result)
+
+    def test_logged_in_users_also_see_their_own_uploads(self):
+        self.client.force_login(self.alice)
+        response = self.client.get(reverse("submit_offset"))
+        self.assertContains(response, self.alice_file)
+        self.assertNotContains(response, self.bob_file)
+
+    def test_species_presets_use_media_root(self):
+        for page in ("submit_offset", "submit_profile"):
+            response = self.client.get(reverse(page))
+            expected = os.path.join(self.media, "input", "default")
+            self.assertContains(response, f'var DEFAULT_INPUT = "{expected}";')
+            self.assertNotContains(response, "'/files/input")

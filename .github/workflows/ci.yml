@@ -20,6 +20,7 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       SECRET_KEY: ci-only-not-secret
+      ALLOWED_HOSTS: localhost
       POSTGRES_USER: aip
       POSTGRES_PASSWORD: aip
       POSTGRES_DB: aip

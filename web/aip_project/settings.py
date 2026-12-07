@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/3.0/ref/settings/
 
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -27,7 +29,15 @@ def env_list(name, default=''):
 DEBUG = os.environ.get('DEBUG', '').lower() in ('1', 'true', 'yes')
 
 # Comma-separated host names, e.g. ALLOWED_HOSTS=example.org,www.example.org
-ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', 'localhost,127.0.0.1,0.0.0.0')
+# Required when DEBUG is off: failing at start-up beats answering every request with 400.
+ALLOWED_HOSTS = env_list('ALLOWED_HOSTS')
+if not ALLOWED_HOSTS:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'ALLOWED_HOSTS is not set. Add the site\'s host name(s) to .env, '
+            'e.g. ALLOWED_HOSTS=example.org,www.example.org'
+        )
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0']
 
 # Behind nginx: trust its X-Forwarded-Proto so Django knows the original request
 # was HTTPS (required for the CSRF Origin check on login/form POSTs, Django >= 4.0).
