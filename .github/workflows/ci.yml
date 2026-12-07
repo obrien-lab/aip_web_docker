@@ -26,7 +26,7 @@ jobs:
       POSTGRES_DB: aip
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5432"
-      MEDIA_ROOT: ${{ runner.temp }}/files/
+      MEDIA_ROOT: /tmp/aip-files/   # job-level env cannot use the runner context
     defaults:
       run:
         working-directory: web
