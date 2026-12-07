@@ -1,8 +1,10 @@
-{% extends "admin/base.html" %}
-{% load i18n static %}
+{% extends "admin/index.html" %}
+{% comment %}
+Extends Django's own admin dashboard: adds job and GitHub statistics above the app list,
+and leaves out the "Recent actions" sidebar.
+{% endcomment %}
 
-{% block extrastyle %}{{ block.super }}<link rel="stylesheet" type="text/css" href="{% static "admin/css/dashboard.css" %}">
-
+{% block extrastyle %}{{ block.super }}
 <style>
 .admin-stats {
     min-height: 20px;
@@ -14,12 +16,9 @@
 </style>
 {% endblock %}
 
-{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
-
-{% block breadcrumbs %}{% endblock %}
+{% block coltype %}colM{% endblock %}
 
 {% block content %}
-<div id="content-main">
 <div class="row">
     <div class="col-sm-4 admin-stats">
         <h2 id="job"></h2>
@@ -28,7 +27,7 @@
     <div class="col-sm-4 admin-stats">
         <h2 id="email"></h2>
         <p>User Emails</p>
-    </div>    
+    </div>
 </div>
 <div class="row">
     <div class="col-sm-4 admin-stats">
@@ -40,7 +39,7 @@
         <p>Github Clones</p>
     </div>
 </div>
-    
+
 <script>
   $(function(){
     $.ajax({
@@ -60,45 +59,7 @@
     })
   });
 </script>
-
-{% if app_list %}
-    {% for app in app_list %}
-        <div class="app-{{ app.app_label }} module">
-        <table>
-        <caption>
-            <a href="{{ app.app_url }}" class="section" title="{% blocktrans with name=app.name %}Models in the {{ name }} application{% endblocktrans %}">{{ app.name }}</a>
-        </caption>
-        {% for model in app.models %}
-            <tr class="model-{{ model.object_name|lower }}">
-            {% if model.admin_url %}
-                <th scope="row"><a href="{{ model.admin_url }}">{{ model.name }}</a></th>
-            {% else %}
-                <th scope="row">{{ model.name }}</th>
-            {% endif %}
-
-            {% if model.add_url %}
-                <td><a href="{{ model.add_url }}" class="addlink">{% trans 'Add' %}</a></td>
-            {% else %}
-                <td>&nbsp;</td>
-            {% endif %}
-
-            {% if model.admin_url %}
-                {% if model.view_only %}
-                <td><a href="{{ model.admin_url }}" class="viewlink">{% trans 'View' %}</a></td>
-                {% else %}
-                <td><a href="{{ model.admin_url }}" class="changelink">{% trans 'Change' %}</a></td>
-                {% endif %}
-            {% else %}
-                <td>&nbsp;</td>
-            {% endif %}
-            </tr>
-        {% endfor %}
-        </table>
-        </div>
-    {% endfor %}
-{% else %}
-    <p>{% trans 'You don’t have permission to view or edit anything.' %}</p>
-{% endif %}
-</div>
+{{ block.super }}
 {% endblock %}
 
+{% block sidebar %}{% endblock %}

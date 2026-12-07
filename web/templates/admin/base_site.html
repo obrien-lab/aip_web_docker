@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+Extends Django's own admin/base_site.html (Django finds the next template of the same name), so the admin
+keeps up with Django upgrades. Only adds Bootstrap 3 and jQuery, used by the dashboard (admin/index.html).
+{% endcomment %}
+
+{% block extrahead %}{{ block.super }}
+<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
+<script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script>
+<style>
+/* Undo the Bootstrap rules that clash with Django's admin CSS, which loads before it. */
+
+/* Bootstrap sets html { font-size: 10px }; the admin sizes text in rem, so restore the browser default. */
+html {
+    font-size: 100%;
+}
+
+/* Bootstrap hard-codes a white background and dark text; use the admin's theme colours (light and dark mode). */
+body {
+    font-family: var(--font-family-primary);
+    color: var(--body-fg);
+    background: var(--body-bg);
+}
+
+/* Bootstrap sets box-sizing: border-box on everything; these admin buttons are sized for content-box. */
+.submit-row a.deletelink,
+.delete-confirmation form .cancel-link {
+    box-sizing: content-box;
+}
+</style>
+{% endblock %}
