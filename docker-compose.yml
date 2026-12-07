@@ -30,6 +30,9 @@ services:
     build: ./web
     command: bash -c "cd aip && celery -A aip_project worker -l info --statedb=/files/working.state"
     env_file: .env
+    environment:
+      # Same settings as web: without them Django refuses to start (ALLOWED_HOSTS is required when DEBUG is off).
+      DEBUG: 'true'
     volumes:
       - ../aip-files:/files
       - ./web:/opt/app/aip

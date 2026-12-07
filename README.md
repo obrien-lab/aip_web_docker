@@ -47,6 +47,34 @@ flowchart LR
 
 All services run with Docker Compose, so the app works the same on Linux, macOS (including Apple Silicon) and Windows.
 
+## Job lifecycle
+
+A job is a database row plus a Celery task. The two must never disagree, even when the web app and a worker
+act on the same job at the same moment. Three rules keep them in step:
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: submit
+    PENDING --> RUNNING: worker claims
+    RUNNING --> SUCCESS
+    RUNNING --> ERROR: exception / time limit
+    PENDING --> CANCELED: user cancels
+    RUNNING --> CANCELED: user cancels
+```
+
+1. **The database is the source of truth.** A task receives only `job_id`. It reads every parameter from the row,
+   so queued messages stay small and keep working when the parameters change.
+2. **Enqueue after commit, with a known id.** The view picks the Celery task id, stores it on the job, and calls
+   `apply_async` from `transaction.on_commit`. A worker can never start on a job that is not committed yet,
+   and the web app never writes to the row after queueing, so it cannot overwrite the worker's `RUNNING`.
+3. **Every status change is a compare-and-set.** Each change is a conditional `UPDATE … WHERE status = …`:
+   `PENDING → RUNNING`, then `RUNNING → SUCCESS/ERROR`, and `PENDING/RUNNING → CANCELED`.
+   So a canceled job is never marked finished afterwards, a finished job cannot be canceled,
+   and a redelivered message cannot run a job twice.
+
+When a job fails, the user sees the reason on the report page (`Job.error_message`), and the full traceback
+goes to the worker log. A failed notification email is logged and does not fail the job.
+
 ## Quick start (local development)
 
 Requires [Docker](https://docs.docker.com/get-docker/) with Compose v2.
@@ -67,7 +95,8 @@ Input files and job results are stored in `../aip-files`, next to the repository
 docker compose run --rm web bash -c "cd /opt/app/aip && python manage.py test aipservice"
 ```
 
-The suite covers the pipeline's helper functions and the web app's access rules: path-traversal protection,
+The suite covers the pipeline's helper functions, the result-table parser, the job lifecycle (including races
+between cancel and a running job) and the web app's access rules: path-traversal protection,
 per-user file isolation, POST-only destructive actions and job input validation. CI runs it on every push and pull request,
 along with a Docker build check ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
@@ -112,7 +141,8 @@ web/
   aip_project/               Django settings, URLs, Celery app
   aipservice/
     aip.py                   A-site IP algorithm (offsets and profiles)
-    tasks.py                 Celery tasks wrapping the pipeline
+    tasks.py                 Celery tasks and the job lifecycle (see "Job lifecycle")
+    results.py               parses result tables into chart data for the report page
     views.py, forms.py       web UI, uploads, downloads, job management
     paths.py                 storage layout and file-access checks
     tests/                   unit and view tests
