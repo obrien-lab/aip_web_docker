@@ -4,7 +4,7 @@
 {% block css %}
 <style>
     
-  .well.login-well {
+  .card.login-well {
     background-color: #ffffff;
     max-width: 300px;
   }
@@ -33,7 +33,7 @@
 </style>
 {% endblock %}
 {% block content %}
-  <div class="container well login-well">
+  <div class="container card card-body login-well">
     {% get_providers as socialaccount_providers %}
     {% for provider in socialaccount_providers %}{% if provider.id == "google" %}
       <form method="post" action="{% provider_login_url 'google' process='login' %}">

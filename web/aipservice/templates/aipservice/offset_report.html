@@ -127,10 +127,10 @@ $(function(){
                   scrollY: '50vh',
                   scrollCollapse: true,
                   paging: false,
-                  bInfo: false
+                  info: false
               } );
 
-              $('#offsets tr>td:not(:first-child').each(function(index) {
+              $('#offsets tr>td:not(:first-child)').each(function(index) {
                   var txt = $(this).text();
                   if(txt != "NA") {
                       if (txt.includes("/")) {
@@ -148,7 +148,7 @@ $(function(){
                   scrollY: '50vh',
                   scrollCollapse: true,
                   paging: false,
-                  bInfo: false
+                  info: false
               } );
           }
         }

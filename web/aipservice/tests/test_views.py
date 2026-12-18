@@ -230,6 +230,13 @@ class PagesTests(MediaRootTestCase):
             with self.subTest(page=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
 
+    def test_pages_load_supported_bootstrap(self):
+        # Bootstrap 3 is end-of-life and flagged by vulnerability scans; the site uses Bootstrap 5.
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn("npm/bootstrap@5.", html)
+        self.assertNotIn("bootstrap/3.", html)
+        self.assertNotIn("data-toggle=", html)  # Bootstrap 5 reads data-bs-toggle
+
     def test_login_page_shows_google_button_when_configured(self):
         self.assertContains(self.client.get(reverse("account_login")), "Sign in with Google")
 

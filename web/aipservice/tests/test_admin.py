@@ -5,8 +5,6 @@ from django.urls import reverse
 
 from .test_views import make_job
 
-BOOTSTRAP_CSS = "bootstrap/3.4.1/css/bootstrap.min.css"
-
 
 class AdminTemplateTests(TestCase):
     def setUp(self):
@@ -18,9 +16,9 @@ class AdminTemplateTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        # Ours: Bootstrap once, plus the fixes for its clashes with the admin CSS.
-        self.assertEqual(html.count(BOOTSTRAP_CSS), 1)
-        self.assertIn("font-size: 100%", html)
+        # The admin loads no Bootstrap or CDN jQuery of ours (only Django's own bundled jQuery): the dashboard needs neither.
+        self.assertNotIn("bootstrap", html.lower())
+        self.assertNotIn("ajax.googleapis.com", html)
         # Django's own: header, theme (dark mode) support.
         self.assertIn('id="site-name"', html)
         self.assertIn("admin/css/dark_mode.css", html)
@@ -28,7 +26,7 @@ class AdminTemplateTests(TestCase):
 
     def test_dashboard_shows_statistics_and_apps(self):
         html = self.get(reverse("admin:index"))
-        self.assertIn('class="col-sm-4 admin-stats"', html)
+        self.assertIn('class="admin-stats"', html)
         self.assertIn("/ajax/get_job_statistics/", html)
         self.assertIn("model-asiteoffsetsjob", html)  # Django's app list
         self.assertNotIn("recent-actions-module", html)
