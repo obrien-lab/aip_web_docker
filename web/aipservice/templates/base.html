@@ -4,112 +4,102 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="ie=edge">
   <title>RiboA</title>
   <link rel="shortcut icon" type="image/png" href="{% static 'favicon.ico' %}"/>
-  {% block css %}{% endblock %}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/datatables.net-dt@2.3.8/css/dataTables.dataTables.min.css" integrity="sha384-iRTWPXZquQySBE9K96fgJXUIrnm8TpdtPAbiCNR+qjpP24qFZw9PHFA91JtWy7Ul" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.8.0/dist/jquery.min.js" integrity="sha384-y+mmtWM/UTOfSHNDviSCB4KK3sjOB+d26CdhTfXdfo+iil53SyrMmplvPuHHGfaD" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/datatables.net@2.3.8/js/dataTables.min.js" integrity="sha384-vKSHfmUIK/B5LfOmzrP+424efQhNcgZm+sqxgq/DNCicqQRp/V6pVc4HCaRzeQZw" crossorigin="anonymous"></script>
   <style>
   #header {
-    padding-top: 12px;    
+    padding-top: 12px;
     padding-bottom: 12px;
-    margin-bottom: 0px;
     background-color: #DCE7F0;
   }
+  #psu-logo {
+    padding: 12px;
+    width: 300px;
+    height: 120px;
+  }
   .navbar {
-    height: 50px;
+    min-height: 50px;
     margin-bottom: 15px;
-    border-style: none;
-    border-radius: 0;
+    padding-top: 0;
+    padding-bottom: 0;
     background-color: #0077c2;
-    z-index: +200;
+    z-index: 200;
   }
-  .navbar-brand {
-    padding: 7px 0;
-    background-color: #0077c2;
-  }
-      
-  .navbar a {
+  .navbar .nav-link,
+  .navbar .nav-link:focus,
+  .navbar .nav-link.show {
     color: white;
   }
-
-  .navbar .icon-bar {
-	background-color:white;
-  }
-
-  #myNavbar {
-    background-color: #0077c2;
-  }
-
   #myNavbar a:hover {
     background-color: #91959C;
   }
-
   #myNavbar .active {
     background-color: #54585A;
+  }
+
+  /* Bootstrap 5 dropped .form-group and bold labels; keep the forms' Bootstrap 3 spacing and look. */
+  .form-group {
+    margin-bottom: 15px;
+  }
+  .form-group > label {
+    font-weight: bold;
   }
 
   .errorlist {
       color: red;
   }
-      
-  #psu-logo {
-    float:left;
-    padding: 12px;
-    width: 300px;
-    height: 120px;  
-  }
   </style>
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
-  <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script>
-  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
-  <script src="https://cdn.datatables.net/1.10.20/js/jquery.dataTables.min.js"></script>
-  <link rel="stylesheet" href="https://cdn.datatables.net/1.10.20/css/jquery.dataTables.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+  {% block css %}{% endblock %}
 </head>
 <body>
-  <div class="jumbotron" id="header">
-    <div class="container">
+  <div id="header">
+    <div class="container d-flex flex-wrap align-items-center">
       <img id="psu-logo" src="{% static 'PSU_CDS_RGB_2C.png' %}" alt="PSU Institute for Computational and Data Sciences">
-      <div class="">
-        <h1>Ribo-Seq A-site Identifier</h1>      
-        <p>Identifying A-site locations on ribosome-protected mRNA fragments using Integer Programming</p>
+      <div>
+        <h1 class="display-5">Ribo-Seq A-site Identifier</h1>
+        <p class="lead">Identifying A-site locations on ribosome-protected mRNA fragments using Integer Programming</p>
       </div>
     </div>
   </div>
-  <nav class="navbar">
-    <div class="navbar-header">
-      <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#myNavbar">
-        <span class="icon-bar"></span>
-        <span class="icon-bar"></span>
-        <span class="icon-bar"></span>
+  <nav class="navbar navbar-expand-md navbar-dark">
+    <div class="container-fluid">
+      <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#myNavbar"
+              aria-controls="myNavbar" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
       </button>
-    </div>
-    <div class="collapse navbar-collapse" id="myNavbar">
-      <ul class="nav navbar-nav">
-        <li id="nav-home"><a href="{% url 'home' %}">Home</a></li>
-        <li id="nav-datasets"><a href="{% url 'datasets' %}">Upload Data</a></li>
-        <li id="nav-offset"><a href="{% url 'submit_offset' %}">Get A-site Offsets</a></li>
-        <li id="nav-profile"><a href="{% url 'submit_profile' %}">Get A-site Profiles</a></li>
-        <li id="nav-job"><a href="{% url 'job_list' %}">My Jobs</a></li>
-        {% if user.is_superuser %}
-          <li id="nav-login"><a href="{% url 'admin:index' %}">Admin</a></li>
-        {% endif %}
-      </ul>
-      <ul class="nav navbar-nav navbar-right">
-        {% if user.is_authenticated %} 
-          <li class="dropdown">
-            <a href="#" class="dropdown-toggle" data-toggle="dropdown">
-              <span class="glyphicon glyphicon-user"></span> {{ user.username }} <span class="caret"></span>
-            </a>
-            <ul class="dropdown-menu" style="min-width: 100px">
-              <li><a href="{% url 'user_profile' %}">Profile</a></li>
-              <li><a href="{% url 'account_logout' %}">Logout</a></li>
-            </ul>
-          </li>
-        {% else %}
-          <li><a href="{% url 'account_login' %}"><span class="glyphicon glyphicon-user"></span> Login</a></li>
-        {% endif %}
-      </ul>
+      <div class="collapse navbar-collapse" id="myNavbar">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item" id="nav-home"><a class="nav-link" href="{% url 'home' %}">Home</a></li>
+          <li class="nav-item" id="nav-datasets"><a class="nav-link" href="{% url 'datasets' %}">Upload Data</a></li>
+          <li class="nav-item" id="nav-offset"><a class="nav-link" href="{% url 'submit_offset' %}">Get A-site Offsets</a></li>
+          <li class="nav-item" id="nav-profile"><a class="nav-link" href="{% url 'submit_profile' %}">Get A-site Profiles</a></li>
+          <li class="nav-item" id="nav-job"><a class="nav-link" href="{% url 'job_list' %}">My Jobs</a></li>
+          {% if user.is_superuser %}
+            <li class="nav-item" id="nav-login"><a class="nav-link" href="{% url 'admin:index' %}">Admin</a></li>
+          {% endif %}
+        </ul>
+        <ul class="navbar-nav">
+          {% if user.is_authenticated %}
+            <li class="nav-item dropdown">
+              <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="fa fa-user"></i> {{ user.username }}
+              </a>
+              <ul class="dropdown-menu dropdown-menu-end" style="min-width: 100px">
+                <li><a class="dropdown-item" href="{% url 'user_profile' %}">Profile</a></li>
+                <li><a class="dropdown-item" href="{% url 'account_logout' %}">Logout</a></li>
+              </ul>
+            </li>
+          {% else %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'account_login' %}"><i class="fa fa-user"></i> Login</a></li>
+          {% endif %}
+        </ul>
+      </div>
     </div>
   </nav>
   <div class="container">

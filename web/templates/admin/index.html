@@ -6,7 +6,14 @@ and leaves out the "Recent actions" sidebar.
 
 {% block extrastyle %}{{ block.super }}
 <style>
+.admin-stats-row {
+    display: flex;
+    flex-wrap: wrap;
+}
 .admin-stats {
+    box-sizing: border-box;
+    flex: 0 0 calc(33.333% - 1.2em);
+    min-width: 12em;
     min-height: 20px;
     padding: 19px;
     margin: .6em;
@@ -19,45 +26,41 @@ and leaves out the "Recent actions" sidebar.
 {% block coltype %}colM{% endblock %}
 
 {% block content %}
-<div class="row">
-    <div class="col-sm-4 admin-stats">
+<div class="admin-stats-row">
+    <div class="admin-stats">
         <h2 id="job"></h2>
         <p>Jobs</p>
     </div>
-    <div class="col-sm-4 admin-stats">
+    <div class="admin-stats">
         <h2 id="email"></h2>
         <p>User Emails</p>
     </div>
 </div>
-<div class="row">
-    <div class="col-sm-4 admin-stats">
+<div class="admin-stats-row">
+    <div class="admin-stats">
         <h2 id="github-view"></h2>
         <p>Github Views</p>
     </div>
-    <div class="col-sm-4 admin-stats">
+    <div class="admin-stats">
         <h2 id="github-clone"></h2>
         <p>Github Clones</p>
     </div>
 </div>
 
 <script>
-  $(function(){
-    $.ajax({
-        url: '/ajax/get_job_statistics/',
-        dataType: 'json',
-        success: function (data) {
-            $('#job').text(data['job_count']);
-            $('#email').text(data['email_count']);
-            if (data['github_stats']) {
-                $('#github-view').text(data['github_stats']['views']);
-                $('#github-clone').text(data['github_stats']['clones']);
-            } else {
-                $('#github-view').parent().remove();
-                $('#github-clone').parent().remove();
-            }
-        }
-    })
-  });
+  fetch('/ajax/get_job_statistics/')
+    .then(function (response) { return response.json(); })
+    .then(function (data) {
+      document.getElementById('job').textContent = data['job_count'];
+      document.getElementById('email').textContent = data['email_count'];
+      if (data['github_stats']) {
+        document.getElementById('github-view').textContent = data['github_stats']['views'];
+        document.getElementById('github-clone').textContent = data['github_stats']['clones'];
+      } else {
+        document.getElementById('github-view').parentNode.remove();
+        document.getElementById('github-clone').parentNode.remove();
+      }
+    });
 </script>
 {{ block.super }}
 {% endblock %}

@@ -17,7 +17,7 @@
           <td>{{job.status}} {% if job.status == "PENDING" or job.status == "RUNNING" %}
             <form method="post" action="{% url 'cancel_job' job.id %}" onsubmit="return confirm('Are you sure you want to cancel the job?')" style="display:inline">
               {% csrf_token %}
-              <button type="submit" class="btn btn-default">Cancel</button>
+              <button type="submit" class="btn btn-outline-secondary btn-sm">Cancel</button>
             </form>
           {% endif %}</td>
         </tr>
